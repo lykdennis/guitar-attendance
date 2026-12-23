@@ -1,0 +1,202 @@
+/* 純計數邏輯：browser 同 node 共用，唔掂 DOM / localStorage */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Logic = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var COUNTED = { completed: 1, counted_absence: 1, makeup_pending: 1 };
+  var UPCOMING = { scheduled: 1, rescheduled: 1 };
+
+  function byDateTime(a, b) {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return (a.start || '') < (b.start || '') ? -1 : 1;
+  }
+  function lessonsOf(lessons, studentId) {
+    return lessons.filter(function (l) { return l.studentId === studentId; }).sort(byDateTime);
+  }
+  function isCounted(l) { return !!COUNTED[l.status]; }
+  function isUpcoming(l) { return !!UPCOMING[l.status]; }
+  function monthKey(dateStr) { return dateStr.slice(0, 7); } // YYYY-MM
+
+  function nextLesson(lessons, studentId, todayStr) {
+    var up = lessonsOf(lessons, studentId).filter(function (l) {
+      return isUpcoming(l) && (!todayStr || l.date >= todayStr);
+    });
+    return up.length ? up[0] : null;
+  }
+
+  /* ---------- 按期：4 堂一期 ---------- */
+  // payments: [{studentId, kind:'term', period:'2', paid:bool, paidDate}]
+  // period = 第幾期嘅學費。約定：入學時第 1 期視為已交（initialTermPaid），
+  // 之後每期喺上一期第 4 堂收。duePeriod = 而家要收嗰期。
+  function termState(student, lessons, payments, todayStr) {
+    var mine = lessonsOf(lessons, student.id);
+    var counted = mine.filter(isCounted);
+    var total = counted.length;
+    var currentTerm = Math.floor(total / 4) + 1;
+    var inTerm = total % 4; // 本期已計堂數 0..3
+    var next = nextLesson(lessons, student.id, todayStr);
+    // 下一堂係本期第 4 堂 → 要收下一期
+    var upcomingFourth = !!(next && inTerm === 3);
+    // 已過咗第 4 堂、本期已開始但未交 → 未收照行
+    var duePeriod = null;
+    if (upcomingFourth) duePeriod = currentTerm + 1;
+    else if (currentTerm > 1) duePeriod = currentTerm; // 本期學費應該喺上期第4堂已收
+    var paidPeriods = {};
+    (payments || []).forEach(function (p) {
+      if (p.studentId === student.id && p.kind === 'term' && p.paid) paidPeriods[p.period] = p;
+    });
+    var feeDue = !!(duePeriod && !paidPeriods[String(duePeriod)]);
+    return {
+      currentTerm: currentTerm,
+      inTerm: inTerm,
+      totalCounted: total,
+      nextLesson: next,
+      upcomingFourth: upcomingFourth,
+      duePeriod: feeDue ? duePeriod : null,
+      feeDue: feeDue,
+      dueLessons: feeDue ? 4 : 0
+    };
+  }
+
+  /* ---------- 補時餘額 ---------- */
+  function makeupBalance(student, lessons) {
+    var bal = student.initialMakeupMinutes || 0;
+    lessonsOf(lessons, student.id).forEach(function (l) {
+      if (l.status === 'makeup_pending') bal += (l.makeupMinutes || 0);
+      if (isCounted(l) && l.makeupTagMinutes) bal -= l.makeupTagMinutes;
+    });
+    return bal;
+  }
+
+  /* ---------- 按月：預收 + 撥堂餘額 ---------- */
+  // settlements: [{studentId, kind:'month', period:'2026-12', dueLessons, carryApplied, paid, paidDate, locked}]
+  // 逐個月推算：planned = 嗰個月排咗嘅堂（已上/照計/待補時/已預約，唔計撥走咗嘅）
+  // carryIn = 上個月撥入；arrearsIn = 上個月超出預繳、要補交嘅堂
+  function monthlyLedger(student, lessons, settlements) {
+    var mine = lessonsOf(lessons, student.id);
+    var months = {};
+    mine.forEach(function (l) { months[monthKey(l.date)] = 1; });
+    (settlements || []).forEach(function (s) {
+      if (s.studentId === student.id && s.kind === 'month') months[s.period] = 1;
+    });
+    var keys = Object.keys(months).sort();
+    var carry = student.initialCarry || 0;
+    var arrears = 0;
+    var out = [];
+    keys.forEach(function (key) {
+      var inMonth = mine.filter(function (l) { return monthKey(l.date) === key; });
+      var planned = inMonth.filter(function (l) { return l.status !== 'carried'; }).length;
+      var counted = inMonth.filter(isCounted).length;
+      var carriedOut = inMonth.filter(function (l) { return l.status === 'carried'; }).length;
+      var upcoming = inMonth.filter(isUpcoming).length;
+      var makeupPending = inMonth.reduce(function (a, l) {
+        return a + (l.status === 'makeup_pending' ? (l.makeupMinutes || 0) : 0); }, 0);
+      var makeupTagged = inMonth.reduce(function (a, l) {
+        return a + (isCounted(l) ? (l.makeupTagMinutes || 0) : 0); }, 0);
+      var st = (settlements || []).filter(function (s) {
+        return s.studentId === student.id && s.kind === 'month' && s.period === key;
+      })[0] || null;
+      var carryIn = carry, arrearsIn = arrears;
+      var due, carryApplied;
+      if (st) { due = st.dueLessons; carryApplied = st.carryApplied || 0; }
+      else {
+        carryApplied = Math.min(planned, carryIn);
+        due = Math.max(planned - carryApplied, 0) + arrearsIn;
+      }
+      // 結算後先加嘅堂：超出（已交堂數 + 已用撥堂）嘅部分變補交，撥去下個月
+      var covered = due - arrearsIn + carryApplied; // 本月堂數入面已俾錢覆蓋嘅
+      var extra = st && st.paid ? Math.max(planned - covered, 0) : 0;
+      var carryOut = carryIn - carryApplied + carriedOut;
+      out.push({
+        month: key, planned: planned, scheduledTotal: planned + carriedOut,
+        counted: counted, carriedOut: carriedOut, upcoming: upcoming,
+        makeupPending: makeupPending, makeupTagged: makeupTagged,
+        carryIn: carryIn, arrearsIn: arrearsIn, carryApplied: carryApplied,
+        dueLessons: due, extraUnpaid: extra, carryOut: carryOut,
+        settlement: st, paid: !!(st && st.paid), locked: !!(st && st.locked)
+      });
+      carry = carryOut;
+      arrears = extra;
+    });
+    return { months: out, carryBalance: carry, arrears: arrears };
+  }
+
+  function monthlyDue(planned, carryIn, arrearsIn) {
+    var carryApplied = Math.min(planned, carryIn || 0);
+    return {
+      carryApplied: carryApplied,
+      dueLessons: Math.max(planned - carryApplied, 0) + (arrearsIn || 0)
+    };
+  }
+
+  /* ---------- 小組：按月堂數 ---------- */
+  function groupMonthlyCounts(student, lessons) {
+    var counts = {};
+    lessonsOf(lessons, student.id).forEach(function (l) {
+      if (!isCounted(l)) return;
+      var k = monthKey(l.date);
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    return Object.keys(counts).sort().map(function (k) { return { month: k, count: counts[k] }; });
+  }
+
+  /* ---------- 學生版 payload：只出公開欄位 ---------- */
+  function publicLesson(l) {
+    return {
+      date: l.date, start: l.start, end: l.end, status: l.status,
+      makeupMinutes: l.makeupMinutes || 0,
+      makeupTagMinutes: l.makeupTagMinutes || 0,
+      rescheduledFrom: l.rescheduledFrom || null
+    };
+  }
+  function studentPayload(student, lessons, payments, settings, todayStr) {
+    var mine = lessonsOf(lessons, student.id);
+    var next = nextLesson(lessons, student.id, todayStr);
+    var payload = {
+      name: student.name,
+      type: student.type,
+      nextLesson: next ? publicLesson(next) : null,
+      makeupMinutes: makeupBalance(student, lessons),
+      history: mine.filter(function (l) { return !isUpcoming(l); }).map(publicLesson),
+      upcoming: mine.filter(isUpcoming).map(publicLesson),
+      feeDue: false, dueLessons: 0, paymentLink: null
+    };
+    if (student.type === 'term') {
+      var ts = termState(student, lessons, payments, todayStr);
+      payload.currentTerm = ts.currentTerm;
+      payload.inTerm = ts.inTerm;
+      payload.termPayments = (payments || []).filter(function (x) {
+        return x.studentId === student.id && x.kind === 'term';
+      }).map(function (x) { return { period: x.period, paid: !!x.paid }; });
+      payload.feeDue = ts.feeDue;
+      payload.dueLessons = ts.dueLessons;
+    } else if (student.type === 'monthly') {
+      var led = monthlyLedger(student, lessons, payments);
+      payload.months = led.months.map(function (m) {
+        return { month: m.month, planned: m.planned, scheduledTotal: m.scheduledTotal,
+                 counted: m.counted, carriedOut: m.carriedOut, upcoming: m.upcoming,
+                 carryApplied: m.carryApplied, dueLessons: m.dueLessons, paid: m.paid,
+                 makeupPending: m.makeupPending, makeupTagged: m.makeupTagged };
+      });
+      payload.carryBalance = led.carryBalance;
+      var unpaid = led.months.filter(function (m) { return !m.paid && m.dueLessons > 0; });
+      // 只催最近嗰個未交月份（通常係今個月預收）
+      var cur = unpaid.filter(function (m) { return !todayStr || m.month <= monthKey(todayStr); });
+      var target = cur.length ? cur[cur.length - 1] : null;
+      if (target) { payload.feeDue = true; payload.dueLessons = target.dueLessons; payload.dueMonth = target.month; }
+    } else if (student.type === 'group') {
+      payload.monthlyCounts = groupMonthlyCounts(student, lessons);
+    }
+    if (payload.feeDue && settings && settings.paymentLink) payload.paymentLink = settings.paymentLink;
+    return payload;
+  }
+
+  return {
+    isCounted: isCounted, isUpcoming: isUpcoming, monthKey: monthKey,
+    lessonsOf: lessonsOf, nextLesson: nextLesson, termState: termState,
+    makeupBalance: makeupBalance, monthlyLedger: monthlyLedger, monthlyDue: monthlyDue,
+    groupMonthlyCounts: groupMonthlyCounts, studentPayload: studentPayload
+  };
+});
