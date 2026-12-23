@@ -248,7 +248,7 @@
       makeupMinutes: makeupBalance(student, lessons),
       history: mine.filter(function (l) { return !isUpcoming(l); }).map(publicLesson),
       upcoming: mine.filter(isUpcoming).map(publicLesson),
-      feeDue: false, dueLessons: 0, paymentLink: null
+      feeDue: false, dueLessons: 0, paymentLink: null, fpsId: null
     };
     if (student.type === 'term') {
       var ts = termState(student, lessons, payments, todayStr);
@@ -276,7 +276,10 @@
     } else if (student.type === 'group') {
       payload.monthlyCounts = groupMonthlyCounts(student, lessons);
     }
-    if (payload.feeDue && settings && settings.paymentLink) payload.paymentLink = settings.paymentLink;
+    if (payload.feeDue && settings) {
+      if (settings.paymentLink) payload.paymentLink = settings.paymentLink;
+      if (settings.fpsId) payload.fpsId = settings.fpsId;
+    }
     return payload;
   }
 
