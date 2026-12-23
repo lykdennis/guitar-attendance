@@ -106,7 +106,7 @@
 
     if (p.feeDue) {
       h += '<div class="card alert-card"><div class="row"><span class="name">學費提示</span>' +
-        '<span class="badge due">' + (p.type === 'monthly' ? '本月學費' : '下一期學費') +
+        '<span class="badge due">' + (p.type === 'monthly' ? (p.dueIsNextMonth ? '下月學費' : '本月學費') : '下一期學費') +
         '：' + p.dueLessons + ' 堂</span></div>';
       if (p.paymentLink) h += '<a class="paylink" href="' + esc(p.paymentLink) + '" target="_blank" rel="noopener">PayMe 過數</a>';
       if (p.fpsId) h += '<div class="fpsrow"><span>FPS 識別碼：<b>' + esc(p.fpsId) + '</b></span>' +
@@ -245,7 +245,11 @@
       bits.push(cur ? ('本月已上 ' + cur.counted + ' 堂') : '本月未排堂');
       if (led.carryBalance) bits.push('撥堂餘額 ' + led.carryBalance + ' 堂');
       var unpaid = led.months.filter(function (m) { return !m.paid && m.dueLessons > 0 && m.month <= today.slice(0, 7); });
+      var prep = L.monthlyPrep(s, state.lessons, state.settlements, today);
       if (unpaid.length) badge = '<span class="badge due">未收 ' + unpaid[unpaid.length - 1].dueLessons + ' 堂</span>';
+      else if (prep.needsSchedule) badge = '<span class="badge warn">未排下月</span>';
+      else if (prep.triggered && prep.next && !prep.next.paid && prep.next.dueLessons > 0)
+        badge = '<span class="badge due">下月待收 ' + prep.next.dueLessons + ' 堂</span>';
     } else {
       var counts = L.groupMonthlyCounts(s, state.lessons);
       var last = counts[counts.length - 1];
@@ -554,6 +558,12 @@
       '<div class="sub">' + sum.html + '</div>';
     if (s.feePerLesson != null) h += '<div class="sub">每堂學費（只老師睇）：' + fmtMoney(s.feePerLesson) + '</div>';
     if (s.feeRemarks) h += '<div class="sub">學費備註（只老師睇）：' + esc(s.feeRemarks) + '</div>';
+    if (s.type === 'monthly') {
+      var prepD = L.monthlyPrep(s, state.lessons, state.settlements, today);
+      if (prepD.needsSchedule)
+        h += '<div class="sub" style="margin-top:8px"><span class="badge warn">未排下月</span> 今個月就嚟上完，記得排 ' +
+          prepD.nextMonth + ' 嘅堂，排好學生版會自動出下月學費提示。</div>';
+    }
     h += '<div class="btnrow"><button id="add-lesson">＋ 加課堂</button>' +
       '<button class="secondary" id="copy-link">複製學生連結</button></div>';
 
