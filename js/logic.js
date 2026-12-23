@@ -280,7 +280,25 @@
     return payload;
   }
 
+
+  /* ---------- Google Calendar 預填連結（單向，唔使授權） ---------- */
+  function googleCalendarUrl(studentName, lesson) {
+    function stamp(date, time) {
+      return date.replace(/-/g, '') + 'T' + (time || '00:00').replace(':', '') + '00';
+    }
+    var details = [];
+    if (lesson.makeupTagMinutes) details.push('含補時 ' + lesson.makeupTagMinutes + ' 分鐘');
+    if (lesson.rescheduledFrom) details.push('改期（原定 ' + lesson.rescheduledFrom + '）');
+    var q = 'action=TEMPLATE' +
+      '&text=' + encodeURIComponent('結他堂：' + studentName) +
+      '&dates=' + stamp(lesson.date, lesson.start) + '/' + stamp(lesson.date, lesson.end) +
+      '&ctz=' + encodeURIComponent('Asia/Hong_Kong') +
+      (details.length ? '&details=' + encodeURIComponent(details.join('\n')) : '');
+    return 'https://calendar.google.com/calendar/render?' + q;
+  }
+
   return {
+    googleCalendarUrl: googleCalendarUrl,
     isCounted: isCounted, isUpcoming: isUpcoming, monthKey: monthKey,
     lessonsOf: lessonsOf, nextLesson: nextLesson, termState: termState,
     makeupBalance: makeupBalance, monthlyLedger: monthlyLedger, monthlyDue: monthlyDue,
