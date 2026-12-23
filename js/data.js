@@ -234,7 +234,7 @@
           paid: !!x.paid, paidDate: x.paidDate || null, locked: !!x.paid
         };
       }),
-      settings: { paymentLink: p.paymentLink || '' }
+      settings: { paymentLink: p.paymentLink || '', fpsId: p.fpsId || '' }
     };
   }
 
@@ -341,7 +341,7 @@
             students: r[0].map(function (row) { return studentFromRow(row, tokens); }),
             lessons: r[1].map(lessonFromRow),
             settlements: r[2].map(settlementFromRow),
-            settings: { paymentLink: (r[3][0] && r[3][0].payment_link) || '' }
+            settings: { paymentLink: (r[3][0] && r[3][0].payment_link) || '', fpsId: (r[3][0] && r[3][0].fps_id) || '' }
           };
           self._lastSynced = JSON.parse(JSON.stringify(state));
           self._syncedTokens = {};
@@ -403,7 +403,7 @@
             self._fetch('/rest/v1/settings?on_conflict=owner_id', {
               method: 'POST', auth: true,
               prefer: 'resolution=merge-duplicates,return=minimal',
-              body: [{ owner_id: ownerId, payment_link: state.settings.paymentLink || null }]
+              body: [{ owner_id: ownerId, payment_link: state.settings.paymentLink || null, fps_id: state.settings.fpsId || null }]
             })
           ]);
         }).then(function () {
