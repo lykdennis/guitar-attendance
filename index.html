@@ -23,7 +23,13 @@
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 <script>
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
+if ('serviceWorker' in navigator) {
+  var hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (hadController) location.reload(); // 新版接管後自動重載一次，唔使手動 refresh
+  });
+}
 </script>
 </body>
 </html>
