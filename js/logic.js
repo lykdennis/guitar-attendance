@@ -142,6 +142,93 @@
     return Object.keys(counts).sort().map(function (k) { return { month: k, count: counts[k] }; });
   }
 
+  /* ---------- 老師版結算（金額只喺老師版，唔入學生 payload） ---------- */
+  // 實收金額：有快照 amount 就用快照（改學費唔影響歷史）；
+  // 舊紀錄冇快照先用而家學費推算；冇學費又冇快照就計唔到（null）。
+  function settlementAmount(settlement, student) {
+    if (settlement.amount != null) return +settlement.amount;
+    if (student && student.feePerLesson != null) {
+      return (settlement.dueLessons || 0) * student.feePerLesson;
+    }
+    return null;
+  }
+
+  // 每月結算：逐個學生已上堂數／已上堂金額（按上堂月份）同實收（按收款日期月份）。
+  // 有活動先列（包括已封存）；未填學費嘅已上金額係 null，唔入 total。
+  function monthlySummary(students, lessons, settlements, month) {
+    var rows = [];
+    (students || []).forEach(function (s) {
+      var count = (lessons || []).filter(function (l) {
+        return l.studentId === s.id && isCounted(l) && monthKey(l.date) === month;
+      }).length;
+      var received = 0, receivedCount = 0, unpricedReceipt = false;
+      (settlements || []).forEach(function (x) {
+        if (x.studentId !== s.id || !x.paid || !x.paidDate ||
+            monthKey(x.paidDate) !== month) return;
+        receivedCount++;
+        var amt = settlementAmount(x, s);
+        if (amt == null) unpricedReceipt = true;
+        else received += amt;
+      });
+      if (!count && !receivedCount) return;
+      rows.push({
+        studentId: s.id, name: s.name, type: s.type, archived: !!s.archived,
+        count: count, feePerLesson: s.feePerLesson == null ? null : s.feePerLesson,
+        taughtAmount: s.feePerLesson == null ? null : count * s.feePerLesson,
+        receivedAmount: received, receivedCount: receivedCount,
+        unpricedReceipt: unpricedReceipt
+      });
+    });
+    rows.sort(function (a, b) {
+      var av = a.taughtAmount == null ? -1 : a.taughtAmount;
+      var bv = b.taughtAmount == null ? -1 : b.taughtAmount;
+      if (bv !== av) return bv - av;
+      return a.name < b.name ? -1 : 1;
+    });
+    var totals = { count: 0, taughtAmount: 0, receivedAmount: 0 };
+    rows.forEach(function (r) {
+      totals.count += r.count;
+      if (r.taughtAmount != null) totals.taughtAmount += r.taughtAmount;
+      totals.receivedAmount += r.receivedAmount;
+    });
+    return { month: month, rows: rows, totals: totals };
+  }
+
+  function addDays(dateStr, days) {
+    var p = dateStr.split('-');
+    var dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + days));
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function groupSettlements(student, settlements) {
+    return (settlements || []).filter(function (x) {
+      return x.studentId === student.id && x.kind === 'group';
+    }).sort(function (a, b) {
+      var ka = a.periodTo || a.paidDate || '', kb = b.periodTo || b.paidDate || '';
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
+  }
+
+  // 小組未結算：上次結算 periodTo 之後（同 upToDate 或之前）已計嘅堂。
+  function groupUnsettled(student, lessons, settlements, upToDate) {
+    var past = groupSettlements(student, settlements);
+    var last = past.length ? past[past.length - 1] : null;
+    var lastPeriodTo = last ? (last.periodTo || last.paidDate || null) : null;
+    var mine = lessonsOf(lessons, student.id).filter(function (l) {
+      return isCounted(l) &&
+        (!lastPeriodTo || l.date > lastPeriodTo) &&
+        (!upToDate || l.date <= upToDate);
+    });
+    return {
+      count: mine.length,
+      amount: student.feePerLesson == null ? null : mine.length * student.feePerLesson,
+      lastPeriodTo: lastPeriodTo,
+      periodFrom: lastPeriodTo ? addDays(lastPeriodTo, 1)
+        : (mine.length ? mine[0].date : null),
+      lessons: mine
+    };
+  }
+
   /* ---------- 學生版 payload：只出公開欄位 ---------- */
   function publicLesson(l) {
     return {
@@ -197,6 +284,9 @@
     isCounted: isCounted, isUpcoming: isUpcoming, monthKey: monthKey,
     lessonsOf: lessonsOf, nextLesson: nextLesson, termState: termState,
     makeupBalance: makeupBalance, monthlyLedger: monthlyLedger, monthlyDue: monthlyDue,
-    groupMonthlyCounts: groupMonthlyCounts, studentPayload: studentPayload
+    groupMonthlyCounts: groupMonthlyCounts, studentPayload: studentPayload,
+    settlementAmount: settlementAmount, monthlySummary: monthlySummary,
+    groupSettlements: groupSettlements, groupUnsettled: groupUnsettled,
+    addDays: addDays
   };
 });
