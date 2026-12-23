@@ -110,3 +110,7 @@ body.teacher main { padding-bottom: 96px; }
 .cal-cell-more { font-size: 10px; color: #8e8e93; margin-top: 2px; }
 
 .fpsrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+
+/* 週 view 橫向捲動時，左邊時間欄固定唔走 */
+.cal-gutter, .cal-times { position: sticky; left: 0; z-index: 3; background: #fff; }
+.cal-times { box-shadow: 4px 0 6px -4px rgba(0,0,0,.18); }
