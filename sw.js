@@ -1,5 +1,5 @@
 /* App shell cache：離線開到版面；資料本身喺 localStorage（demo）/ 之後 Supabase */
-var CACHE = 'guitar-attendance-v7';
+var CACHE = 'guitar-attendance-v8';
 var SHELL = [
   './', 'index.html', 'css/styles.css', 'config.js',
   'js/logic.js', 'js/data.js', 'js/app.js',
