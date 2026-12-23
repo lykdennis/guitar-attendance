@@ -800,6 +800,7 @@
       '<div><label>本堂補時 +分鐘</label><input id="l-tag" type="number" min="0" step="5" value="' + (l.makeupTagMinutes || 0) + '"></div></div>' +
       '<label>改期原定日期（冇改期留空）</label><input id="l-from" type="date" value="' + (l.rescheduledFrom || '') + '">' +
       '<div class="btnrow"><button id="l-save">儲存</button><button class="secondary" id="l-cancel">取消</button></div>' +
+      '<div class="btnrow"><a class="btn secondary" id="l-gcal" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">加入 Google Calendar</a></div>' +
       (isNew ? '' : '<div class="btnrow"><button class="danger" id="l-delete">刪除呢堂</button></div>');
     var el = openLayer(h);
     function recalcEnd() {
@@ -818,6 +819,19 @@
     });
     el.querySelector('#l-start').addEventListener('change', recalcEnd);
     el.querySelector('#l-tag').addEventListener('change', recalcEnd);
+    function updateGcal() {
+      el.querySelector('#l-gcal').href = L.googleCalendarUrl(s.name, {
+        date: el.querySelector('#l-date').value, start: el.querySelector('#l-start').value,
+        end: el.querySelector('#l-end').value,
+        makeupTagMinutes: +el.querySelector('#l-tag').value || 0,
+        rescheduledFrom: el.querySelector('#l-from').value || null
+      });
+    }
+    ['#l-date', '#l-start', '#l-end', '#l-tag', '#l-from'].forEach(function (sel) {
+      el.querySelector(sel).addEventListener('change', updateGcal);
+    });
+    if (studentSel) studentSel.addEventListener('change', updateGcal);
+    updateGcal();
     el.querySelector('#l-cancel').addEventListener('click', closeLayer);
     el.querySelector('#l-save').addEventListener('click', function () {
       var data = {
@@ -832,6 +846,14 @@
       if (isNew) { data.id = store.uid('l'); state.lessons.push(data); }
       else Object.assign(l, data);
       save(); closeLayer(); if (opts.fromDetail) closeLayer(); renderTeacher();
+      if (isNew && (data.status === 'scheduled' || data.status === 'rescheduled')) {
+        var pel = openLayer('<h3>已加課堂</h3><div class="sub">' + esc(s.name) + '・' +
+          data.date + ' ' + data.start + '–' + data.end + '</div>' +
+          '<div class="btnrow"><a class="btn" target="_blank" rel="noopener" style="text-align:center;text-decoration:none" href="' +
+          L.googleCalendarUrl(s.name, data) + '">加入 Google Calendar</a>' +
+          '<button class="secondary" id="gcal-skip">唔使</button></div>');
+        pel.querySelector('#gcal-skip').addEventListener('click', closeLayer);
+      }
     });
     var del = el.querySelector('#l-delete');
     if (del) del.addEventListener('click', function () {
