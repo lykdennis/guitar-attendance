@@ -3,7 +3,7 @@ var CACHE = 'guitar-attendance-v5';
 var SHELL = [
   './', 'index.html', 'css/styles.css', 'config.js',
   'js/logic.js', 'js/data.js', 'js/app.js',
-  'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'
+  'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); })
