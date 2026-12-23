@@ -79,10 +79,10 @@
     lessons.push(lesson('s-group', md(0, 27), '14:00', '15:00', 'scheduled'));
 
     var settlements = [
-      { id: uid('p'), studentId: 's-ming', kind: 'term', period: '2', dueLessons: 4, paid: true, paidDate: d(-56), locked: true },
-      { id: uid('p'), studentId: 's-ming', kind: 'term', period: '3', dueLessons: 4, paid: true, paidDate: d(-28), locked: true },
-      { id: uid('p'), studentId: 's-mei', kind: 'month', period: ym(-2), dueLessons: 4, carryApplied: 0, paid: true, paidDate: md(-2, 1), locked: true },
-      { id: uid('p'), studentId: 's-mei', kind: 'month', period: ym(-1), dueLessons: 3, carryApplied: 1, paid: true, paidDate: md(-1, 1), locked: true },
+      { id: uid('p'), studentId: 's-ming', kind: 'term', period: '2', dueLessons: 4, amount: 1400, paid: true, paidDate: d(-56), locked: true },
+      { id: uid('p'), studentId: 's-ming', kind: 'term', period: '3', dueLessons: 4, amount: 1400, paid: true, paidDate: d(-28), locked: true },
+      { id: uid('p'), studentId: 's-mei', kind: 'month', period: ym(-2), dueLessons: 4, carryApplied: 0, amount: 1600, paid: true, paidDate: md(-2, 1), locked: true },
+      { id: uid('p'), studentId: 's-mei', kind: 'month', period: ym(-1), dueLessons: 3, carryApplied: 1, amount: 1200, paid: true, paidDate: md(-1, 1), locked: true },
       { id: uid('p'), studentId: 's-mei', kind: 'month', period: ym(0), dueLessons: 4, carryApplied: 1, paid: false, paidDate: null, locked: false }
     ];
     return {
@@ -193,6 +193,8 @@
     return {
       id: r.id, studentId: r.student_id, kind: r.kind, period: r.period,
       dueLessons: r.due_lessons || 0, carryApplied: r.carry_applied || 0,
+      amount: r.amount == null ? null : +r.amount,
+      periodFrom: r.period_from || null, periodTo: r.period_to || null,
       paid: !!r.paid, paidDate: r.paid_date || null, locked: !!r.locked
     };
   }
@@ -200,6 +202,8 @@
     return {
       id: x.id, student_id: x.studentId, kind: x.kind, period: String(x.period),
       due_lessons: x.dueLessons || 0, carry_applied: x.carryApplied || 0,
+      amount: x.amount == null ? null : x.amount,
+      period_from: x.periodFrom || null, period_to: x.periodTo || null,
       paid: !!x.paid, paid_date: x.paidDate || null, locked: !!x.locked
     };
   }
