@@ -131,6 +131,27 @@
     };
   }
 
+
+  /* ---------- 按月：月尾準備下個月 ----------
+     今個月上完尾二嗰堂（只剩 <=1 堂未上）就觸發：
+     老師要排下月 schedule，學生版出下月學費提示。 */
+  function nextMonthKey(key) {
+    var y = +key.slice(0, 4), m = +key.slice(5, 7) + 1;
+    if (m > 12) { m = 1; y++; }
+    return y + '-' + (m < 10 ? '0' : '') + m;
+  }
+  function monthlyPrep(student, lessons, settlements, todayStr) {
+    var led = monthlyLedger(student, lessons, settlements);
+    var curKey = monthKey(todayStr), nextKey = nextMonthKey(curKey);
+    var cur = led.months.filter(function (m) { return m.month === curKey; })[0] || null;
+    var nxt = led.months.filter(function (m) { return m.month === nextKey; })[0] || null;
+    var triggered = !!(cur && cur.counted > 0 && cur.upcoming <= 1);
+    return {
+      triggered: triggered, current: cur, next: nxt, nextMonth: nextKey,
+      needsSchedule: triggered && !(nxt && nxt.planned > 0)
+    };
+  }
+
   /* ---------- 小組：按月堂數 ---------- */
   function groupMonthlyCounts(student, lessons) {
     var counts = {};
@@ -269,9 +290,15 @@
       });
       payload.carryBalance = led.carryBalance;
       var unpaid = led.months.filter(function (m) { return !m.paid && m.dueLessons > 0; });
-      // 只催最近嗰個未交月份（通常係今個月預收）
+      // 今個月（或之前）未交優先；冇嘅話，月尾觸發後出下月學費提示
       var cur = unpaid.filter(function (m) { return !todayStr || m.month <= monthKey(todayStr); });
       var target = cur.length ? cur[cur.length - 1] : null;
+      if (!target && todayStr) {
+        var prep = monthlyPrep(student, lessons, payments, todayStr);
+        if (prep.triggered && prep.next && !prep.next.paid && prep.next.dueLessons > 0) {
+          target = prep.next; payload.dueIsNextMonth = true;
+        }
+      }
       if (target) { payload.feeDue = true; payload.dueLessons = target.dueLessons; payload.dueMonth = target.month; }
     } else if (student.type === 'group') {
       payload.monthlyCounts = groupMonthlyCounts(student, lessons);
@@ -306,6 +333,7 @@
     lessonsOf: lessonsOf, nextLesson: nextLesson, termState: termState,
     makeupBalance: makeupBalance, monthlyLedger: monthlyLedger, monthlyDue: monthlyDue,
     groupMonthlyCounts: groupMonthlyCounts, studentPayload: studentPayload,
+    monthlyPrep: monthlyPrep, nextMonthKey: nextMonthKey,
     settlementAmount: settlementAmount, monthlySummary: monthlySummary,
     groupSettlements: groupSettlements, groupUnsettled: groupUnsettled,
     addDays: addDays
