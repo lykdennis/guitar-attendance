@@ -77,7 +77,15 @@
     history.pushState({ layer: layerStack.length }, '');
     return el;
   }
-  function closeLayer() { if (layerStack.length) history.back(); }
+  // 程式主動關層：即時移除，唔行 history.back()（非同步會同緊接住開嘅新層撞，
+  // 令層同 history 對唔上，返回鍵就會直接退出 app）。當前 history entry 標記作廢，
+  // 之後㩒返回鍵先逐層關，冇層先退出。
+  function closeLayer() {
+    var el = layerStack.pop();
+    if (!el) return;
+    el.remove();
+    try { history.replaceState({ layer: 0 }, ''); } catch (e) {}
+  }
   window.addEventListener('popstate', function () {
     var el = layerStack.pop();
     if (el) el.remove();
