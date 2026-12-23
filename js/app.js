@@ -84,6 +84,14 @@
   });
 
   /* ---------- 學生版 ---------- */
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'fps-copy') {
+      var txt = e.target.parentNode.querySelector('b').textContent;
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () {
+        e.target.textContent = '已複製';
+      });
+    }
+  });
   function renderStudent(student) {
     document.body.classList.remove('teacher');
     document.getElementById('mode-badge').textContent = '學生版';
@@ -99,7 +107,9 @@
     if (p.feeDue) {
       h += '<div class="card alert-card"><div class="row"><span class="name">學費未交</span>' +
         '<span class="badge due">需交 ' + p.dueLessons + ' 堂學費</span></div>';
-      if (p.paymentLink) h += '<a class="paylink" href="' + esc(p.paymentLink) + '" target="_blank" rel="noopener">PayMe / FPS 過數</a>';
+      if (p.paymentLink) h += '<a class="paylink" href="' + esc(p.paymentLink) + '" target="_blank" rel="noopener">PayMe 過數</a>';
+      if (p.fpsId) h += '<div class="fpsrow"><span>FPS 識別碼：<b>' + esc(p.fpsId) + '</b></span>' +
+        '<button class="secondary small" id="fps-copy">複製</button></div>';
       h += '</div>';
     }
     h += '<div class="card">';
@@ -872,8 +882,10 @@
   }
   function renderSettingsTab() {
     var h = '<h2>設定／備份</h2><div class="card">' +
-      '<label>共用付款連結（PayMe／FPS，學生交費時顯示）</label>' +
+      '<label>PayMe 連結（學生交費時顯示）</label>' +
       '<input id="set-pay" value="' + esc(state.settings.paymentLink || '') + '">' +
+      '<label>FPS 識別碼（學生交費時顯示，附複製掣）</label>' +
+      '<input id="set-fps" value="' + esc(state.settings.fpsId || '') + '">' +
       '<div class="btnrow"><button id="set-save">儲存設定</button></div>' +
       (store.mode === 'demo'
         ? '<h2>示範學生連結</h2>' +
@@ -897,7 +909,10 @@
       });
     });
     el.querySelector('#set-save').addEventListener('click', function () {
-      state.settings.paymentLink = el.querySelector('#set-pay').value.trim();
+      var pay = el.querySelector('#set-pay').value.trim();
+      if (pay && !/^https?:\/\//.test(pay)) pay = 'https://' + pay;
+      state.settings.paymentLink = pay;
+      state.settings.fpsId = el.querySelector('#set-fps').value.trim();
       save(); alert('已儲存');
     });
     el.querySelector('#exp-json').addEventListener('click', function () {
