@@ -105,8 +105,9 @@
     h += '</div>';
 
     if (p.feeDue) {
-      h += '<div class="card alert-card"><div class="row"><span class="name">學費未交</span>' +
-        '<span class="badge due">需交 ' + p.dueLessons + ' 堂學費</span></div>';
+      h += '<div class="card alert-card"><div class="row"><span class="name">學費提示</span>' +
+        '<span class="badge due">' + (p.type === 'monthly' ? '本月學費' : '下一期學費') +
+        '：' + p.dueLessons + ' 堂</span></div>';
       if (p.paymentLink) h += '<a class="paylink" href="' + esc(p.paymentLink) + '" target="_blank" rel="noopener">PayMe 過數</a>';
       if (p.fpsId) h += '<div class="fpsrow"><span>FPS 識別碼：<b>' + esc(p.fpsId) + '</b></span>' +
         '<button class="secondary small" id="fps-copy">複製</button></div>';
@@ -123,7 +124,7 @@
         (p.months || [])[(p.months || []).length - 1];
       if (curM) {
         h += '<div class="row"><span>本月 ' + curM.month + '</span>' +
-          (curM.paid ? '<span class="badge ok">已交</span>' : '<span class="badge due">未交</span>') + '</div>' +
+          (curM.paid ? '<span class="badge ok">已繳</span>' : '<span class="badge due">待繳</span>') + '</div>' +
           '<div class="sub">' + esc(monthSummaryText(curM)) + '</div>';
       }
       if (p.carryBalance) h += '<div class="sub" style="margin-top:6px">尚有 ' + p.carryBalance + ' 堂已預繳未上（撥堂）</div>';
@@ -152,8 +153,8 @@
 
   /* 按月摘要一行：交咗幾多堂、撥入、排幾多、已上、撥走、未上、補時 */
   function monthSummaryText(m) {
-    var bits = [m.paid ? ('月頭已交 ' + m.dueLessons + ' 堂學費')
-                        : ('需交 ' + m.dueLessons + ' 堂學費（未交）')];
+    var bits = [m.paid ? ('月頭已繳 ' + m.dueLessons + ' 堂學費')
+                        : ('學費 ' + m.dueLessons + ' 堂（待繳）')];
     if (m.carryApplied) bits.push('撥入 ' + m.carryApplied + ' 堂');
     bits.push('排 ' + m.scheduledTotal + ' 堂');
     bits.push('已上 ' + m.counted + ' 堂');
