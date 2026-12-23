@@ -108,3 +108,5 @@ body.teacher main { padding-bottom: 96px; }
 .cal-cell-name.st-counted_absence { background: #ffe9e8; color: #c81e1e; }
 .cal-cell-name.st-makeup_pending { background: #fff4e0; color: #9a6200; }
 .cal-cell-more { font-size: 10px; color: #8e8e93; margin-top: 2px; }
+
+.fpsrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
