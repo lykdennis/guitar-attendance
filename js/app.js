@@ -313,6 +313,21 @@
     });
     var h = '';
 
+    // 待確認：日子已過但仲係已預約/改期（唔記得 tick 已上，或者未處理請假）
+    var pending = state.lessons.filter(function (l) {
+      return l.date < today && L.isUpcoming(l) && studentById(l.studentId) && !studentById(l.studentId).archived;
+    }).sort(function (a, b) { return (a.date + a.start) < (b.date + b.start) ? -1 : 1; });
+    if (pending.length) {
+      h += '<h2>待確認</h2><div class="card alert-card">';
+      pending.forEach(function (l) {
+        h += '<div class="lesson clickable" data-pending="' + l.id + '"><div><div class="when">' +
+          esc(studentById(l.studentId).name) + '</div><div class="meta">' + fmtLesson(l) +
+          '・' + STATUS[l.status] + '</div></div>' +
+          '<button class="small" data-complete="' + l.id + '">已上堂</button></div>';
+      });
+      h += '<div class="sub">㩒成行可以改狀態（請假／改期／缺席照計）</div></div>';
+    }
+
     var todayLessons = state.lessons.filter(function (l) {
       return l.date === today && L.isUpcoming(l) && studentById(l.studentId) && !studentById(l.studentId).archived;
     }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
@@ -361,6 +376,13 @@
 
     app.querySelectorAll('[data-student]').forEach(function (el) {
       el.addEventListener('click', function () { openStudentDetail(el.dataset.student); });
+    });
+    app.querySelectorAll('[data-pending]').forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        if (e.target.dataset && e.target.dataset.complete) return;
+        var l = state.lessons.filter(function (x) { return x.id === el.dataset.pending; })[0];
+        if (l) openLessonForm(studentById(l.studentId), l.id);
+      });
     });
     app.querySelectorAll('[data-complete]').forEach(function (el) {
       el.addEventListener('click', function () {
