@@ -313,19 +313,34 @@
     });
     var h = '';
 
-    // 待確認：日子已過但仲係已預約/改期（唔記得 tick 已上，或者未處理請假）
+    // 待跟進：待確認（日子已過未 tick）＋未約下一堂
     var pending = state.lessons.filter(function (l) {
       return l.date < today && L.isUpcoming(l) && studentById(l.studentId) && !studentById(l.studentId).archived;
     }).sort(function (a, b) { return (a.date + a.start) < (b.date + b.start) ? -1 : 1; });
-    if (pending.length) {
-      h += '<h2>待確認</h2><div class="card alert-card">';
-      pending.forEach(function (l) {
-        h += '<div class="lesson clickable" data-pending="' + l.id + '"><div><div class="when">' +
-          esc(studentById(l.studentId).name) + '</div><div class="meta">' + fmtLesson(l) +
-          '・' + STATUS[l.status] + '</div></div>' +
-          '<button class="small" data-complete="' + l.id + '">已上堂</button></div>';
-      });
-      h += '<div class="sub">㩒成行可以改狀態（請假／改期／缺席照計）</div></div>';
+    var unscheduled = active.filter(function (s) {
+      return !L.nextLesson(state.lessons, s.id, today);
+    });
+    if (pending.length || unscheduled.length) {
+      h += '<h2>待跟進</h2><div class="card alert-card">';
+      if (pending.length) {
+        h += '<div class="sub" style="font-weight:700">待確認</div>';
+        pending.forEach(function (l) {
+          h += '<div class="lesson clickable" data-pending="' + l.id + '"><div><div class="when">' +
+            esc(studentById(l.studentId).name) + '</div><div class="meta">' + fmtLesson(l) +
+            '・' + STATUS[l.status] + '</div></div>' +
+            '<button class="small" data-complete="' + l.id + '">已上堂</button></div>';
+        });
+        h += '<div class="sub">㩒成行可以改狀態（請假／改期／缺席照計）</div>';
+      }
+      if (unscheduled.length) {
+        h += '<div class="sub" style="font-weight:700' + (pending.length ? ';margin-top:10px' : '') + '">未約下一堂</div>';
+        unscheduled.forEach(function (s) {
+          h += '<div class="lesson clickable" data-student="' + s.id + '"><div><div class="when">' +
+            esc(s.name) + '</div><div class="meta">' + TYPE[s.type] + '</div></div>' +
+            '<button class="small" data-add-for="' + s.id + '">加堂</button></div>';
+        });
+      }
+      h += '</div>';
     }
 
     var todayLessons = state.lessons.filter(function (l) {
@@ -382,6 +397,12 @@
         if (e.target.dataset && e.target.dataset.complete) return;
         var l = state.lessons.filter(function (x) { return x.id === el.dataset.pending; })[0];
         if (l) openLessonForm(studentById(l.studentId), l.id);
+      });
+    });
+    app.querySelectorAll('[data-add-for]').forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        e.stopPropagation();
+        openLessonForm(studentById(el.dataset.addFor), null);
       });
     });
     app.querySelectorAll('[data-complete]').forEach(function (el) {
