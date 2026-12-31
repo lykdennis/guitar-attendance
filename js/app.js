@@ -799,7 +799,7 @@
   /* ---------- 表格 ---------- */
   function openStudentForm(s) {
     var isNew = !s;
-    s = s || { name: '', type: 'term', defaultDuration: 45, feePerLesson: '', feeRemarks: '',
+    s = s || { name: '', type: 'term', defaultDuration: 45, defaultStart: '', feePerLesson: '', feeRemarks: '',
                initialMakeupMinutes: 0, initialCarry: 0 };
     var h = '<h3>' + (isNew ? '新增學生' : '編輯學生') + '</h3>' +
       '<label>顯示名</label><input id="f-name" value="' + esc(s.name) + '">' +
@@ -809,6 +809,8 @@
           ({ term: '按期（4 堂一期）', monthly: '按月預收', group: '小組（只記堂）' })[t] + '</option>';
       }).join('') + '</select>' +
       '<div class="grid2"><div><label>每堂預設分鐘</label><input id="f-dur" type="number" min="5" step="5" value="' + s.defaultDuration + '"></div>' +
+      '<div><label>預設上課時間（小組加堂自動用，冇就留空）</label><input id="f-start" type="time" value="' + (s.defaultStart || '') + '"></div></div>' +
+      '<div class="grid2">' +
       '<div><label>每堂學費 $（只老師睇）</label><input id="f-fee" type="number" min="0" value="' + (s.feePerLesson == null ? '' : s.feePerLesson) + '"></div></div>' +
       '<label>學費備註（只老師睇）</label><textarea id="f-remarks" rows="2">' + esc(s.feeRemarks) + '</textarea>' +
       '<div class="grid2"><div><label>現有欠補分鐘</label><input id="f-makeup" type="number" min="0" step="5" value="' + (s.initialMakeupMinutes || 0) + '"></div>' +
@@ -824,6 +826,7 @@
       var data = {
         name: name, type: el.querySelector('#f-type').value,
         defaultDuration: +el.querySelector('#f-dur').value || 45,
+        defaultStart: el.querySelector('#f-start').value || null,
         feePerLesson: fee === '' ? null : +fee,
         feeRemarks: el.querySelector('#f-remarks').value,
         initialMakeupMinutes: +el.querySelector('#f-makeup').value || 0,
@@ -844,7 +847,7 @@
     opts = opts || {};
     var l = lessonId ? state.lessons.filter(function (x) { return x.id === lessonId; })[0] : null;
     var isNew = !l;
-    var start0 = opts.start || '16:00';
+    var start0 = opts.start || s.defaultStart || '16:00';
     l = l || { date: opts.date || todayStr(), start: start0,
                end: addMinutes(start0, s.defaultDuration || 45),
                status: 'scheduled', makeupMinutes: s.defaultDuration || 45, makeupTagMinutes: 0, rescheduledFrom: '' };
@@ -887,6 +890,7 @@
       el.querySelector('#l-status').value =
         (keep === 'carried' && s.type !== 'monthly') ? 'scheduled' : keep;
       el.querySelector('#l-makeup').value = s.defaultDuration || 45;
+      if (!opts.start && s.defaultStart) el.querySelector('#l-start').value = s.defaultStart;
       recalcEnd();
     });
     el.querySelector('#l-start').addEventListener('change', recalcEnd);
