@@ -152,6 +152,7 @@
     return {
       id: r.id, name: r.display_name, type: r.billing_mode,
       defaultDuration: r.default_duration,
+      defaultStart: r.default_start_time ? String(r.default_start_time).slice(0, 5) : null,
       feePerLesson: r.fee_per_lesson == null ? null : +r.fee_per_lesson,
       feeRemarks: r.fee_remarks || '',
       token: (tokens && tokens[r.id]) || null,
@@ -164,6 +165,7 @@
     return {
       id: s.id, owner_id: ownerId, display_name: s.name, billing_mode: s.type,
       default_duration: s.defaultDuration || 45,
+      default_start_time: s.defaultStart || null,
       fee_per_lesson: s.feePerLesson == null ? null : s.feePerLesson,
       fee_remarks: s.feeRemarks || null,
       link_enabled: s.linkEnabled !== false, archived: !!s.archived,
