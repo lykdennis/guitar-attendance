@@ -1,5 +1,5 @@
 /* App shell cache：離線開到版面；資料本身喺 localStorage（demo）/ 之後 Supabase */
-var CACHE = 'guitar-attendance-v16';
+var CACHE = 'guitar-attendance-v17';
 var SHELL = [
   './', 'index.html', 'css/styles.css', 'config.js',
   'js/logic.js', 'js/data.js', 'js/app.js',
@@ -20,7 +20,7 @@ self.addEventListener('fetch', function (e) {
   // 只 cache 自己網站嘅 app shell；Supabase API 回應（學生／老師資料）永遠唔入 cache
   if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
-    fetch(e.request).then(function (res) {
+    fetch(e.request, { cache: 'no-cache' }).then(function (res) {
       var copy = res.clone();
       caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
       return res;
