@@ -156,7 +156,8 @@
       defaultStart: r.default_start_time ? String(r.default_start_time).slice(0, 5) : null,
       feePerLesson: r.fee_per_lesson == null ? null : +r.fee_per_lesson,
       feeRemarks: r.fee_remarks || '',
-      token: (tokens && tokens[r.id]) || null,
+      token: r.token_plain || (tokens && tokens[r.id]) || null,
+      _tokenInDb: !!r.token_plain,
       linkEnabled: !!r.link_enabled, archived: !!r.archived,
       initialMakeupMinutes: r.initial_makeup_minutes || 0,
       initialCarry: r.initial_carry || 0
@@ -360,7 +361,7 @@
           self._lastSynced = JSON.parse(JSON.stringify(state));
           self._syncedTokens = {};
           state.students.forEach(function (st) {
-            if (st.token) self._syncedTokens[st.id] = st.token;
+            if (st.token && st._tokenInDb) self._syncedTokens[st.id] = st.token;
           });
           return state;
         });
