@@ -59,6 +59,22 @@
         '\n改動未儲存到雲端，請檢查網絡，唔好熄頁面；再做任何改動會自動重試。');
     });
   }
+  function notesOf(studentId) {
+    return (state.notes || []).filter(function (n) { return n.studentId === studentId && n.note; })
+      .sort(function (a, b) { return a.month < b.month ? -1 : 1; });
+  }
+  function monthLabel(ym) {
+    var p = ym.split('-'); return (+p[0]) + '年' + (+p[1]) + '月';
+  }
+  function pastNotesHtml(studentId, curMonth) {
+    var past = notesOf(studentId).filter(function (n) { return n.month !== curMonth; }).reverse();
+    if (!past.length) return '';
+    return '<details style="margin-top:8px"><summary class="sub">過往備註（' + past.length + '）</summary>' +
+      past.map(function (n) {
+        return '<div class="sub" style="margin-top:6px"><b>' + monthLabel(n.month) + '</b><br>' +
+          esc(n.note).replace(/\n/g, '<br>') + '</div>';
+      }).join('') + '</details>';
+  }
   function studentById(id) { return state.students.filter(function (s) { return s.id === id; })[0]; }
   function addMinutes(hhmm, mins) {
     var p = hhmm.split(':'), t = (+p[0]) * 60 + (+p[1]) + mins;
@@ -120,6 +136,13 @@
       if (p.fpsId) h += '<div class="fpsrow"><span>FPS 識別碼：<b>' + esc(p.fpsId) + '</b></span>' +
         '<button class="secondary small" id="fps-copy">複製</button></div>';
       h += '</div>';
+    }
+    var curMonthS = todayStr().slice(0, 7);
+    var curNoteS = notesOf(student.id).filter(function (n) { return n.month === curMonthS; })[0];
+    if (curNoteS || pastNotesHtml(student.id, curMonthS)) {
+      h += '<div class="card"><div class="sub">本月備註（' + monthLabel(curMonthS) + '）</div>' +
+        (curNoteS ? '<div style="margin-top:4px">' + esc(curNoteS.note).replace(/\n/g, '<br>') + '</div>' : '') +
+        pastNotesHtml(student.id, curMonthS) + '</div>';
     }
     h += '<div class="card">';
     if (p.type === 'term') {
@@ -617,6 +640,15 @@
     }
     h += '<div class="btnrow"><button id="add-lesson">＋ 加課堂</button>' +
       '<button class="secondary" id="copy-link">複製學生連結</button></div>';
+    var curMonth = today.slice(0, 7);
+    var curNote = (state.notes || []).filter(function (n) {
+      return n.studentId === s.id && n.month === curMonth;
+    })[0];
+    h += '<h2>本月備註（' + monthLabel(curMonth) + '）</h2>' +
+      '<textarea id="month-note" rows="3" placeholder="今個月有咩特別事項？學生版都睇到">' +
+      esc(curNote ? curNote.note : '') + '</textarea>' +
+      '<div class="btnrow"><button class="secondary" id="save-note">儲存備註</button></div>' +
+      pastNotesHtml(s.id, curMonth);
 
     // 收費操作
     if (s.type === 'term') {
@@ -686,6 +718,20 @@
     });
     el.querySelector('#close-detail').addEventListener('click', closeLayer);
     el.querySelector('#add-lesson').addEventListener('click', function () { openLessonForm(s, null, { fromDetail: true }); });
+    el.querySelector('#save-note').addEventListener('click', function () {
+      var txt = el.querySelector('#month-note').value.trim();
+      state.notes = state.notes || [];
+      var existing = state.notes.filter(function (n) {
+        return n.studentId === s.id && n.month === curMonth;
+      })[0];
+      if (existing) {
+        if (txt) existing.note = txt;
+        else state.notes = state.notes.filter(function (n) { return n.id !== existing.id; });
+      } else if (txt) {
+        state.notes.push({ id: store.uid('n'), studentId: s.id, month: curMonth, note: txt });
+      }
+      save(); alert('備註已儲存，學生版會自動更新');
+    });
     el.querySelector('#edit-student').addEventListener('click', function () { openStudentForm(s); });
     el.querySelector('#copy-link').addEventListener('click', function () {
       if (!link) {
