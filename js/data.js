@@ -141,11 +141,12 @@
       h.slice(16, 20) + '-' + h.slice(20);
   }
   function generateToken() {
-    var b = new Uint8Array(32);
+    // 12 位英數字隨機碼（62^12 ≈ 3×10^21 種組合，估唔中），link 短好多
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+    var b = new Uint8Array(12), out = '';
     crypto.getRandomValues(b);
-    var bin = '';
-    b.forEach(function (x) { bin += String.fromCharCode(x); });
-    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    b.forEach(function (x) { out += chars[x % chars.length]; });
+    return out;
   }
 
   /* ---------- DB row <-> app shape mapping ---------- */
