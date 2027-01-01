@@ -87,6 +87,7 @@
     ];
     return {
       students: students, lessons: lessons, settlements: settlements,
+      notes: [{ id: uid('n'), studentId: 's-ming', month: ym(0), note: '示範：今個月集中練掃弦節奏。' }],
       settings: { paymentLink: 'https://example.invalid/payme-demo' }
     };
   }
@@ -209,6 +210,12 @@
       paid: !!x.paid, paid_date: x.paidDate || null, locked: !!x.locked
     };
   }
+  function noteFromRow(r) {
+    return { id: r.id, studentId: r.student_id, month: r.month, note: r.note || '' };
+  }
+  function noteToRow(n) {
+    return { id: n.id, student_id: n.studentId, month: n.month, note: n.note || '' };
+  }
   /* get_student_view RPC payload -> app state（學生版渲染用，冇學費／備註） */
   function stateFromStudentPayload(p, token) {
     var sid = 'student-view';
@@ -235,6 +242,9 @@
           dueLessons: x.dueLessons || 0, carryApplied: x.carryApplied || 0,
           paid: !!x.paid, paidDate: x.paidDate || null, locked: !!x.paid
         };
+      }),
+      notes: (p.notes || []).map(function (n, i) {
+        return { id: 'svn-' + i, studentId: sid, month: n.month, note: n.note || '' };
       }),
       settings: { paymentLink: p.paymentLink || '', fpsId: p.fpsId || '' }
     };
@@ -336,13 +346,15 @@
           q('students', 'created_at.asc'),
           q('lessons', 'lesson_date.asc,start_time.asc'),
           q('settlements', 'period.asc'),
-          q('settings')
+          q('settings'),
+          q('monthly_notes', 'month.asc')
         ]).then(function (r) {
           var tokens = lsGet(TOKENS_KEY) || {};
           var state = {
             students: r[0].map(function (row) { return studentFromRow(row, tokens); }),
             lessons: r[1].map(lessonFromRow),
             settlements: r[2].map(settlementFromRow),
+            notes: (r[4] || []).map(noteFromRow),
             settings: { paymentLink: (r[3][0] && r[3][0].payment_link) || '', fpsId: (r[3][0] && r[3][0].fps_id) || '' }
           };
           self._lastSynced = JSON.parse(JSON.stringify(state));
@@ -393,7 +405,7 @@
           return (before || []).filter(function (x) { return !keep[x.id]; })
             .map(function (x) { return x.id; });
         };
-        var prev = self._lastSynced || { students: [], lessons: [], settlements: [] };
+        var prev = self._lastSynced || { students: [], lessons: [], settlements: [], notes: [] };
 
         // 先 upsert 學生（課堂／結算 FK 指向學生），再 upsert 子表同設定，最後先刪走移除咗嘅
         return upsert('students', state.students.map(function (st) {
@@ -402,6 +414,7 @@
           return Promise.all([
             upsert('lessons', state.lessons.map(lessonToRow)),
             upsert('settlements', state.settlements.map(settlementToRow)),
+            upsert('monthly_notes', (state.notes || []).map(noteToRow)),
             self._fetch('/rest/v1/settings?on_conflict=owner_id', {
               method: 'POST', auth: true,
               prefer: 'resolution=merge-duplicates,return=minimal',
@@ -411,7 +424,8 @@
         }).then(function () {
           return Promise.all([
             del('lessons', removedIds(prev.lessons, state.lessons)),
-            del('settlements', removedIds(prev.settlements, state.settlements))
+            del('settlements', removedIds(prev.settlements, state.settlements)),
+            del('monthly_notes', removedIds(prev.notes, state.notes || []))
           ]);
         }).then(function () {
           return del('students', removedIds(prev.students, state.students));
